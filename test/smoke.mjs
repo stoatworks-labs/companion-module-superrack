@@ -104,7 +104,12 @@ const RACKS = [
   firstOutputChannel: r.firstInputChannel,
 }));
 
-const PORT = 55102;
+// The test's ports sit below 32768 on purpose. Linux gives outgoing connections
+// a source port from 32768-60999 and macOS from 49152-65535, and on Linux a
+// port in use that way can't be listened on (EADDRINUSE; macOS allows it). A
+// fixed port in that range fails whenever something else on the machine has
+// drawn it, which is what 55102 did on GitHub's runner on 2026-12-07.
+const PORT = 28102;
 
 // =============================================================================
 console.log("\n== the wire ==");
@@ -295,7 +300,8 @@ const config = {
 await mod.init(config);
 
 await check("listening: status Connecting, link variable says where", () => {
-  assert.equal(lastStatus(ctx).status, "connecting");
+  // The message is the module's own account of a failed listen: print it.
+  assert.equal(lastStatus(ctx).status, "connecting", lastStatus(ctx).message);
   assert.equal(ctx.values.link, `Waiting for SuperRack on TCP ${PORT}`);
   assert.equal(ctx.values.mode, "Direct");
 });
@@ -721,7 +727,7 @@ await check(
 
 // =============================================================================
 console.log("\n== Through Remora ==");
-const REMORA_PORT = 55120;
+const REMORA_PORT = 28120;
 const remora = dgram.createSocket("udp4");
 const heard = [];
 remora.on("message", (b) => heard.push(wire.decodeOSC(b)));
@@ -853,7 +859,7 @@ await check("feedbacks stay dark: Remora answers nothing", () => {
 
 // --- Remora's state feed ------------------------------------------------------
 console.log("\n== Through Remora: Remora's state ==");
-const STATE_PORT = 55121;
+const STATE_PORT = 28121;
 const remoraState = {
   answering: true,
   host: ["superrack.prolink", "SuperRack"],
